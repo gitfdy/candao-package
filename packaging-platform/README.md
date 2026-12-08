@@ -7,8 +7,8 @@
 - 默认访客模式（`allowGuestBuilds: true`）：无需登录即可查看分支、打包、查看构建日志和下载安装包；提交人统一记录为“访客”。分支说明和变更备注仅管理员登录后可修改。关闭此选项后，所有 API 需登录，`builder` 可打包和查看构建。所有账号和访客均可访问已配置的所有项目，暂不提供按项目隔离。
 - GitLab 实时分支列表、需求名称及测试说明、编辑冲突检测、操作审计。
 - 项目固定白名单、环境和分支独立选择、按原 Pipeline 映射参数。
-- Tappo / Phone 支持 APK 和 AAB；HPOS 原流水线仅支持 APK，Windows 为 EXE。
-- DUFS、钉钉默认关闭。TOA 支持原有 Incident 开关；Kiosk 支持产品选择；Tappo 支持版本号和已有签名凭据。
+- Tappo / Phone 支持 APK 和 AAB；HPOS 原流水线仅支持 APK，Windows 为 EXE；TOA 取餐屏每次同时产出 Caller 与 Other 安装包。
+- DUFS、钉钉默认关闭。TOA 支持原有 Incident 开关；Kiosk 支持产品选择；TOA 取餐屏支持 QC / 预生产 / 生产；Tappo 支持版本号和已有签名凭据。
 - 确认后触发真实 Jenkins，保存请求快照、提交人、队列和构建编号；重复请求不会重复触发。
 - 平台提交记录、状态、分段日志、安装包下载（访客模式公开可访问，关闭后需登录）。暂不导入 Jenkins 原有历史构建。
 
@@ -33,7 +33,7 @@ Copy-Item config.example.json config.local.json
    - `allowedOrigins`：可选的额外受信任访问地址数组，例如 `["http://localhost:3100"]`，只允许确切地址，不支持通配符。
    - `host`：穿透客户端和平台同机时保持 `127.0.0.1`；局域网直连才改 `0.0.0.0`。`port` 默认 3100。
    - HTTPS 入口设 `secureCookies: true`。仅本机调试 HTTP 时保持 false。对外使用 HTTPS 穿透/反向代理，不使用明文 HTTP 传账号和会话。
-   - `jenkins.jobs`：部署时核对任务真实名称；默认是 TOA-POS-Windows、TOA-KIOSK-WINDOWS、TOA-HPOS-Android、TAPPO-Android、TAPPO-PHONE-Android。若改名，例如配置 `"hpos": "HPOS-Android-Package"`。支持文件夹路径 `folder/job-name`。
+   - `jenkins.jobs`：部署时核对任务真实名称；默认是 TOA-POS-Windows、TOA-KIOSK-WINDOWS、TOA-QUEUE-SCREEN-WINDOWS、TOA-HPOS-Android、TAPPO-Android、TAPPO-PHONE-Android。若改名，例如配置 `"hpos": "HPOS-Android-Package"`。支持文件夹路径 `folder/job-name`。
    - `signingKeys`：按项目配置可选凭据名称，例如：
 
 ```json

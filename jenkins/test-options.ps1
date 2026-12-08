@@ -77,7 +77,7 @@ set "BUILD_PARAMS=!BUILD_PARAMS! --dart-define=TOA_INCIDENT_BUILD_MANIFEST_B64=m
         }
         $definition = $xml.SelectSingleNode('//definition')
         Assert ($definition.GetAttribute('class') -eq 'org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition') 'Pipeline must load from Git SCM'
-        Assert ($definition.scriptPath -eq "jenkins/$($file.BaseName.Replace('TAPPO-PHONE-Android', 'tappo-phone-android').Replace('TAPPO-Android', 'tappo-android').Replace('TOA-KIOSK-WINDOWS', 'kiosk-windows').Replace('HPOS-Android-Package', 'hpos').Replace('Candao-Windows-Package', 'windows').Replace('TOA-POS-Windows', 'toa-windows').Replace('Candao-Android-Package', 'android')).Jenkinsfile") 'Wrong Jenkinsfile path'
+        Assert ($definition.scriptPath -eq "jenkins/$($file.BaseName.Replace('TAPPO-PHONE-Android', 'tappo-phone-android').Replace('TAPPO-Android', 'tappo-android').Replace('TOA-KIOSK-WINDOWS', 'kiosk-windows').Replace('TOA-QUEUE-SCREEN-WINDOWS', 'queue-screen-windows').Replace('HPOS-Android-Package', 'hpos').Replace('Candao-Windows-Package', 'windows').Replace('TOA-POS-Windows', 'toa-windows').Replace('Candao-Android-Package', 'android')).Jenkinsfile") 'Wrong Jenkinsfile path'
         Assert ($definition.scm.userRemoteConfigs.'hudson.plugins.git.UserRemoteConfig'.url -eq ((git -C $PSScriptRoot remote get-url origin).Trim() -replace '^(https?://)[^/]*@', '$1')) 'Wrong Git repository'
         $pipeline = Get-Content (Join-Path $PSScriptRoot $definition.scriptPath.Replace('jenkins/', '')) -Raw
         Assert (!$pipeline.Contains('# @include')) 'Unexpanded helper'
@@ -115,6 +115,14 @@ set "BUILD_PARAMS=!BUILD_PARAMS! --dart-define=TOA_INCIDENT_BUILD_MANIFEST_B64=m
     Assert ($kiosk.SelectSingleNode("//parameterDefinitions/*[name='BRANCH']").LocalName -eq 'org.biouno.unochoice.ChoiceParameter') 'Kiosk branches must be dynamic'
     Assert ((($kiosk.SelectNodes("//parameterDefinitions/*[name='PRODUCT']/choices/a/string") | ForEach-Object InnerText) -join ',') -eq 'kiosk,self_checkout') 'Kiosk product choices mismatch'
     Assert ((($kiosk.SelectNodes("//parameterDefinitions/*[name='ENVIRONMENT']/choices/a/string") | ForEach-Object InnerText) -join ',') -eq 'staging,test-prod,release,debug') 'Kiosk environments mismatch'
+    [xml]$queue = Get-Content "$temp/xml/TOA-QUEUE-SCREEN-WINDOWS.xml" -Raw -Encoding UTF8
+    Assert ($queue.SelectSingleNode('//definition/scriptPath').InnerText -eq 'jenkins/queue-screen-windows.Jenkinsfile') 'Queue screen must use its Windows pipeline'
+    Assert ($queue.SelectSingleNode("//parameterDefinitions/*[name='BRANCH']").LocalName -eq 'org.biouno.unochoice.ChoiceParameter') 'Queue screen branches must be dynamic'
+    Assert ($queue.SelectSingleNode("//parameterDefinitions/*[name='REPOSITORY_URL']/choices/a/string").InnerText -eq 'https://git.can-dao.com/other-project/toa-meal-pick-up-screen-flutter.git') 'Queue screen repository mismatch'
+    Assert ((($queue.SelectNodes("//parameterDefinitions/*[name='ENVIRONMENT']/choices/a/string") | ForEach-Object InnerText) -join ',') -eq 'test-prod,pre-prod,release') 'Queue screen environments mismatch'
+    Assert ($null -eq $queue.SelectSingleNode("//parameterDefinitions/*[name='PRODUCT' or name='DUFS_URL']")) 'Queue screen infrastructure fields must be hidden'
+    $queuePipeline = Get-Content "$PSScriptRoot/queue-screen-windows.Jenkinsfile" -Raw -Encoding UTF8
+    Assert ($queuePipeline.Contains("'pre-prod' { 'preprod' }")) 'Queue screen must map platform pre-prod to the native script preprod environment'
     Assert ($null -eq $hpos.SelectSingleNode("//parameterDefinitions/*[name='DUFS_URL' or name='REPOSITORY_URL']")) 'HPOS infrastructure fields must be hidden'
     Assert ($hpos.SelectSingleNode("//parameterDefinitions/*[name='BRANCH']").LocalName -eq 'org.biouno.unochoice.ChoiceParameter') 'HPOS branches must be dynamic'
     [xml]$toa = Get-Content "$temp/xml/TOA-POS-Windows.xml" -Raw -Encoding UTF8

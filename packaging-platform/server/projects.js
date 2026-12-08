@@ -3,6 +3,7 @@ const repository = name => `https://git.can-dao.com/flutter-business/${name}.git
 export const projects = [
   { id: 'toa-pos', name: 'TOA POS · Windows', job: 'TOA-POS-Windows', gitlab: 'flutter-business/toa-pos-flutter', repository: repository('toa-pos-flutter'), environments: ['test-prod', 'pre-prod', 'release', 'debug', 'release-debug'], formats: ['exe'] },
   { id: 'kiosk', name: '自助收银 · Windows', job: 'TOA-KIOSK-WINDOWS', gitlab: 'flutter-business/self-checkout', repository: repository('self-checkout'), environments: ['staging', 'test-prod', 'release', 'debug'], formats: ['exe'], products: ['kiosk', 'self_checkout'] },
+  { id: 'queue-screen', name: 'TOA 取餐屏 · Windows', job: 'TOA-QUEUE-SCREEN-WINDOWS', gitlab: 'other-project/toa-meal-pick-up-screen-flutter', repository: 'https://git.can-dao.com/other-project/toa-meal-pick-up-screen-flutter.git', environments: ['test-prod', 'pre-prod', 'release'], formats: ['exe'], defaultBranch: 'qc/v1.0.1_win' },
   { id: 'hpos', name: '手持 POS · Android', job: 'TOA-HPOS-Android', gitlab: 'flutter-business/flutter-hpos', environments: ['test-prod', 'pre-prod', 'release', 'debug'], formats: ['apk'], environmentParameter: 'BUILD_TYPE' },
   { id: 'tappo', name: 'Tappo · Android', job: 'TAPPO-Android', gitlab: 'flutter-business/tappo', environments: ['qc', 'beta', 'gray', 'release'], formats: ['apk', 'aab'], signing: true },
   { id: 'tappo-phone', name: 'Tappo Phone · Android', job: 'TAPPO-PHONE-Android', gitlab: 'flutter-business/tappo_phone', environments: ['qc', 'prod'], formats: ['apk', 'aab'], signing: true }

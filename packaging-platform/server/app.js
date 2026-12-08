@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { existsSync } from 'node:fs';
 import { authentication } from './auth.js';
 import { kioskSupport } from './kiosk-support.js';
+import { queueScreenSupport } from './queue-screen-support.js';
 import { memoRoutes } from './memos.js';
 import { projects, buildParameters, fail } from './projects.js';
 
@@ -29,8 +30,8 @@ export async function createApp({ config, store, remotes, staticRoot }) {
   await app.register(cookie);
   authentication(app, config);
   memoRoutes(app, db);
-  app.get('/api/projects', async () => catalog.map(({ id, name, environments, formats, products, signing }) => ({
-    id, name, environments, formats, products, signing, signingKeys: config.signingKeys?.[id] || []
+  app.get('/api/projects', async () => catalog.map(({ id, name, environments, formats, products, signing, defaultBranch }) => ({
+    id, name, environments, formats, products, signing, defaultBranch, signingKeys: config.signingKeys?.[id] || []
   })));
   app.get('/api/projects/:project/branches', async request => {
     const project = projectById(request.params.project);
@@ -40,10 +41,11 @@ export async function createApp({ config, store, remotes, staticRoot }) {
   });
   app.get('/api/projects/:project/build-support', async request => {
     const project = projectById(request.params.project);
-    if (project.id !== 'kiosk') return { supported: true, reason: '' };
-    const { branch, product } = request.query;
-    buildParameters(project, { branch, product, environment: project.environments[0], format: project.formats[0] });
+    if (!['kiosk', 'queue-screen'].includes(project.id)) return { supported: true, reason: '' };
+    const { branch, product, environment = project.environments[0] } = request.query;
+    buildParameters(project, { branch, product, environment, format: project.formats[0] });
     if (!(await remotes.branches(project)).includes(branch)) fail('分支不存在，请刷新列表');
+    if (project.id === 'queue-screen') return queueScreenSupport(remotes, project, branch, environment);
     return kioskSupport(remotes, project, branch, product);
   });
   app.put('/api/projects/:project/notes', async request => {
@@ -73,6 +75,10 @@ export async function createApp({ config, store, remotes, staticRoot }) {
     if (!(await remotes.branches(project)).includes(input.branch)) fail('分支不存在，请刷新列表');
     if (project.id === 'kiosk') {
       const support = await kioskSupport(remotes, project, input.branch, input.product);
+      if (!support.supported) fail(support.reason, 400);
+    }
+    if (project.id === 'queue-screen') {
+      const support = await queueScreenSupport(remotes, project, input.branch, input.environment);
       if (!support.supported) fail(support.reason, 400);
     }
     const note = db.prepare('SELECT name FROM notes WHERE project=? AND branch=?').get(project.id, input.branch);

@@ -6,6 +6,8 @@ const origin = process.env.PLATFORM_ORIGIN || 'http://package.zj2.natnps.cn';
 const runId = process.env.QC_MATRIX_RUN_ID || '2026-10-01';
 const branch = process.env.QC_MATRIX_BRANCH || 'devlop_qc';
 const selectedKeys = new Set((process.env.QC_MATRIX_KEYS || '').split(',').filter(Boolean));
+const upload = !/^(0|false)$/i.test(process.env.QC_MATRIX_UPLOAD || 'true');
+const notify = /^(1|true)$/i.test(process.env.QC_MATRIX_NOTIFY || 'false');
 const output = resolve(`data/qc-build-matrix-${runId}.json`);
 const report = resolve(`data/qc-build-matrix-${runId}.md`);
 const terminal = new Set(['SUCCESS', 'FAILURE', 'ABORTED', 'CANCELLED', 'REJECTED', 'UNKNOWN', 'UNSTABLE']);
@@ -20,7 +22,7 @@ const matrix = [
 const plan = matrix.flatMap(([project, format, product, environments]) => environments.map(environment => ({
   key: `${project}:${environment}:${format}`,
   project, environment, format, ...(product ? { product } : {}),
-  branch, upload: true, notify: false,
+  branch, upload, notify,
   signingKey: '', versionCode: '',
   requestId: `qc-matrix-${runId}-${project}-${environment}-${format}`,
   status: 'PENDING'
@@ -67,7 +69,7 @@ function markdown(state) {
     const dufs = item.dufsLinks?.map(value => `[下载](${value})`).join('<br>') || '—';
     return `| ${names[item.project]} | ${item.environment} | ${item.format.toUpperCase()} | ${item.status} | ${item.number || '—'} | ${artifact} | ${dufs} |`;
   });
-  return `# ${branch} 分支多环境构建测试报告\n\n- 分支：\`${branch}\`\n- 开始时间：${state.startedAt}\n- 完成时间：${state.finishedAt || '执行中'}\n- 结果：${Object.entries(counts).map(([key, values]) => `${key} ${values.length}`).join('，')}\n\n| 项目 | 环境 | 格式 | 结果 | Jenkins | 产物 | DUFS |\n|---|---|---|---|---:|---|---|\n${rows.join('\n')}\n`;
+  return `# ${branch} 分支多环境构建测试报告\n\n- 分支：\`${branch}\`\n- DUFS 上传：${upload ? '开启' : '关闭'}\n- 钉钉通知：${notify ? '开启' : '关闭'}\n- 开始时间：${state.startedAt}\n- 完成时间：${state.finishedAt || '执行中'}\n- 结果：${Object.entries(counts).map(([key, values]) => `${key} ${values.length}`).join('，')}\n\n| 项目 | 环境 | 格式 | 结果 | Jenkins | 产物 | DUFS |\n|---|---|---|---|---:|---|---|\n${rows.join('\n')}\n`;
 }
 
 async function save(state) {

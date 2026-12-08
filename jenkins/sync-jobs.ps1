@@ -29,6 +29,7 @@ $jobs = @{
     'TAPPO-Android' = 'tappo-android.Jenkinsfile'
     'TAPPO-PHONE-Android' = 'tappo-phone-android.Jenkinsfile'
     'TOA-KIOSK-WINDOWS' = 'kiosk-windows.Jenkinsfile'
+    'TOA-QUEUE-SCREEN-WINDOWS' = 'queue-screen-windows.Jenkinsfile'
     'HPOS-Android-Package' = 'hpos.Jenkinsfile'
     'Candao-Windows-Package' = 'windows.Jenkinsfile'
     'TOA-POS-Windows' = 'toa-windows.Jenkinsfile'

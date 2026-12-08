@@ -382,3 +382,57 @@ test('Kiosk check requires runtime support, and GitLab file reads encode paths a
   assert.equal(await remoteClients(config, async () => new Response('', { status: 404 })).sourceFile(project, 'main', 'missing'), null);
   await assert.rejects(() => remoteClients(config, async () => new Response('', { status: 403 })).sourceFile(project, 'main', 'file'), /源码读取失败/);
 });
+
+test('queue screen project uses the native repository, environments and default branch', () => {
+  const project = projects.find(item => item.id === 'queue-screen');
+  assert.equal(project.gitlab, 'other-project/toa-meal-pick-up-screen-flutter');
+  assert.equal(project.repository, 'https://git.can-dao.com/other-project/toa-meal-pick-up-screen-flutter.git');
+  assert.deepEqual(project.environments, ['test-prod', 'pre-prod', 'release']);
+  assert.equal(project.defaultBranch, 'qc/v1.0.1_win');
+  const parameters = buildParameters(project, { branch: project.defaultBranch, environment: 'pre-prod', format: 'exe', upload: true, notify: true });
+  assert.equal(parameters.ENVIRONMENT, 'pre-prod');
+  assert.equal(parameters.REPOSITORY_URL, project.repository);
+  assert.equal(parameters.UPLOAD_DUFS, 'true');
+  assert.equal(parameters.SEND_DINGTALK, 'true');
+});
+
+test('queue screen pre-production support is checked before Jenkins submission', async t => {
+  const f = await fixture(t, { allowGuestBuilds: true });
+  f.remotes.branches = async () => ['main', 'qc/v1.0.1_win'];
+  let script = "[ValidateSet('qc','release')]";
+  let config = 'https://toa-queue-screen.can-dao.com.hk';
+  f.remotes.sourceFile = async (project, branch, path) => {
+    assert.equal(project.id, 'queue-screen');
+    assert.equal(branch, 'qc/v1.0.1_win');
+    return path.endsWith('build-package.ps1') ? script : config;
+  };
+  const query = 'branch=' + encodeURIComponent('qc/v1.0.1_win');
+  assert.equal((await f.send('GET', `/api/projects/queue-screen/build-support?${query}&environment=test-prod`, undefined, '')).json().supported, true);
+  const unsupported = (await f.send('GET', `/api/projects/queue-screen/build-support?${query}&environment=pre-prod`, undefined, '')).json();
+  assert.equal(unsupported.supported, false);
+  assert.match(unsupported.reason, /预生产/);
+  const rejected = await f.send('POST', '/api/builds', {
+    ...build, project: 'queue-screen', branch: 'qc/v1.0.1_win', environment: 'pre-prod', requestId: 'queue-screen-preprod-1'
+  }, '');
+  assert.equal(rejected.statusCode, 400);
+  assert.equal(f.count(), 0);
+
+  script = "[ValidateSet('qc','preprod','release')]";
+  config = 'https://toa-queue-screen-pre.can-dao.com.hk';
+  assert.equal((await f.send('GET', `/api/projects/queue-screen/build-support?${query}&environment=pre-prod`, undefined, '')).json().supported, true);
+  const accepted = await f.send('POST', '/api/builds', {
+    ...build, project: 'queue-screen', branch: 'qc/v1.0.1_win', environment: 'pre-prod', requestId: 'queue-screen-preprod-2'
+  }, '');
+  assert.equal(accepted.statusCode, 201);
+  assert.equal(f.sent().job, 'TOA-QUEUE-SCREEN-WINDOWS');
+  assert.equal(f.sent().parameters.ENVIRONMENT, 'pre-prod');
+  assert.equal(f.count(), 1);
+});
+
+test('queue screen branches without the native pipeline are blocked for every environment', async t => {
+  const { queueScreenSupport } = await import('../server/queue-screen-support.js');
+  const project = projects.find(item => item.id === 'queue-screen');
+  const missing = await queueScreenSupport({ sourceFile: async () => null }, project, 'main', 'test-prod');
+  assert.equal(missing.supported, false);
+  assert.match(missing.reason, /原生 C#/);
+});

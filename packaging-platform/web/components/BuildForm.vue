@@ -2,6 +2,7 @@
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import Select from 'primevue/select';
 import { api } from '../api.js';
+const sourceCheckedProjects = new Set(['kiosk', 'queue-screen']);
 const props = defineProps(['project', 'branches', 'loading', 'userKey']);
 const emit = defineEmits(['submitted']);
 const form = reactive({ branch: '', environment: props.project.environments[0], format: props.project.formats[0], product: props.project.products?.[0], signingKey: '', versionCode: '', upload: false, notify: false });
@@ -30,13 +31,14 @@ const branchOptions = computed(() => [...props.branches]
   .map(item => ({ ...item, displayLabel: item.name && item.name !== item.branch ? `${item.name} · ${item.branch}` : item.branch })));
 const support = ref(null), supportLoading = ref(false), supportError = ref('');
 let supportRequest = 0;
-watch(() => [form.branch, form.product, props.loading, props.branches], async () => {
+watch(() => [form.branch, form.product, form.environment, props.loading, props.branches], async () => {
   const request = ++supportRequest;
   support.value = null; supportError.value = ''; supportLoading.value = false;
-  if (props.project.id !== 'kiosk' || props.loading || !branch.value) return;
+  if (!sourceCheckedProjects.has(props.project.id) || props.loading || !branch.value) return;
   supportLoading.value = true;
   try {
-    const query = new URLSearchParams({ branch: form.branch, product: form.product });
+    const query = new URLSearchParams({ branch: form.branch, environment: form.environment });
+    if (form.product) query.set('product', form.product);
     const result = await api(`/projects/${props.project.id}/build-support?${query}`);
     if (request === supportRequest) support.value = result;
   } catch (issue) {
@@ -47,10 +49,10 @@ watch(() => [form.branch, form.product, props.loading, props.branches], async ()
 }, { immediate: true });
 onBeforeUnmount(() => supportRequest++);
 const canReview = computed(() => !props.loading && !!branch.value &&
-  (props.project.id !== 'kiosk' || (!supportLoading.value && support.value?.supported === true)));
+  (!sourceCheckedProjects.has(props.project.id) || (!supportLoading.value && support.value?.supported === true)));
 watch(() => [props.branches, props.loading], ([branches, loading]) => {
   if (loading || !branches.length) return;
-  if (!branches.some(item => item.branch === form.branch)) form.branch = branches.find(item => item.branch === 'devlop_qc')?.branch || branches[0]?.branch || '';
+  if (!branches.some(item => item.branch === form.branch)) form.branch = branches.find(item => item.branch === props.project.defaultBranch)?.branch || branches.find(item => item.branch === 'devlop_qc')?.branch || branches[0]?.branch || '';
 }, { immediate: true });
 function review() {
   if (!canReview.value || confirmation.value || busy.value) return;

@@ -1,6 +1,6 @@
 # 本机 Jenkins 打包任务
 
-当前配置了四个 Pipeline：
+当前 Pipeline 汇总：
 
 | Jenkins 任务 | 源码 | 已接入的仅构建配方 |
 | --- | --- | --- |
@@ -19,13 +19,13 @@ Windows 构建机须具备 Inno Setup 6、Visual Studio Windows 构建工具、F
 
 尚未接入 `TAPPO` 与 `tappo_phone`：本机没有这两个源码目录，仓库地址待提供。iOS IPA 需要 macOS Jenkins 节点和签名资料。高层发布脚本有外部副作用，DUFS 与钉钉使用独立凭据和阶段。
 
-四个 Jenkins 任务使用 **Pipeline script from SCM**，直接从 `https://github.com/gitfdy/candao-package.git` 的 `main` 分支读取 `jenkins/*.Jenkinsfile`。构建开始时通过 `checkout scm` 获取辅助脚本。修改提交并推送后，下一次构建会从远端读取，无需先手动更新 `D:\work\candao-package`。增加或修改参数时仍需运行同步脚本，才能在首次构建前更新参数表单。
+各 Jenkins 任务使用 **Pipeline script from SCM**，直接从 `https://github.com/gitfdy/candao-package.git` 的 `main` 分支读取 `jenkins/*.Jenkinsfile`。构建开始时通过 `checkout scm` 获取辅助脚本。修改提交并推送后，下一次构建会从远端读取，无需先手动更新 `D:\work\candao-package`。增加或修改参数时仍需运行同步脚本，才能在首次构建前更新参数表单。
 
 Windows 的 Jenkins 服务以 LocalSystem 运行。此账号的 Git 已针对 `https://github.com` 配置现有本机代理 `http://127.0.0.1:7897`；不修改系统代理或 TLS 校验。代理进程须可用，否则远端检出会失败。同步脚本默认使用当前仓库的 `origin`，可通过 `-RepositoryUrl` 显式覆盖；不会把开发者远端 URL 内的 HTTP 凭据复制到 Jenkins。Jenkins 登录凭据从当前进程的 `JENKINS_USER`、`JENKINS_API_TOKEN` 读取，不写入仓库。
 
 ## 可配置打包与分发
 
-四个任务均支持：
+各任务均支持：
 
 - `REPOSITORY_URL`：TOA 仅支持公司 HTTPS Git URL，留空默认 TOA 远端地址；其他项目支持 Git URL 或节点本地路径，留空沿用上表本地仓库。
 - `BRANCH`：TOA 留空默认 `devlop_qc`，通过 Jenkins 凭据 `candao-git-new` 拉取远端分支。其他项目填写分支时，地址留空则读取本地仓库 `origin`；两项均空则复制本地已提交版本，指定 URL 但分支留空则使用仓库默认分支。其他项目认证沿用节点配置。不要在 URL 中填写密码或 Token。
@@ -35,7 +35,7 @@ Windows 的 Jenkins 服务以 LocalSystem 运行。此账号的 Git 已针对 `h
 
 新增仅构建环境：TOA Android 支持 `test-prod/release/debug`，自助 Android 支持 `staging/release`；TOA Windows 仅支持 `test-prod`。其余 Windows 环境保持原范围。`release` 不触发 OSS、Shorebird 或自动更新元数据发布。分支仍须兼容本机 SDK 和构建脚本；自助项目的 `octopus_payment_flutter` 依赖继续取节点本地仓库已提交版本。
 
-`common.ps1` 随 Jenkinsfile 一起从 Git 检出。`sync-jobs.ps1` 配置四个任务的 Git SCM、Jenkinsfile 路径与参数；同步会立即注册参数，无需先跑一次构建。保留现有任务的其他配置。
+`common.ps1` 随 Jenkinsfile 一起从 Git 检出。`sync-jobs.ps1` 配置各任务的 Git SCM、Jenkinsfile 路径与参数；同步会立即注册参数，无需先跑一次构建。保留现有任务的其他配置。
 
 在另一台 Windows 构建机的仓库目录更新后执行（当前 PowerShell 会话需已设置 `JENKINS_USER`、`JENKINS_API_TOKEN`）：
 
@@ -99,6 +99,14 @@ TOA Windows SDK 按所选源码提交的 `.fvmrc` 选择 `D:\work\candao-package
 DUFS 根据产品使用 Kiosk-Windows 或 Self-Checkout-Windows 目录；地址与凭据隐藏，上传和通知独立勾选且默认关闭。源码和八达通 v3.8.1-TA 依赖检出到 Jenkins 工作区。SDK 沿用节点 self-checkout 配置的 FVM SDK；源码缺少 .fvmrc 时仅在 Jenkins 工作区写入该 SDK 的实际版本，已声明版本则检查匹配。调用原 Windows 脚本并传入 --local true，保留原产品包装逻辑。
 
 仅同步此任务：`./jenkins/sync-jobs.ps1 -JobName TOA-KIOSK-WINDOWS`。动态分支脚本需管理员审核批准。此次参数优化不等于已验证所有分支能成功打包。
+
+## TOA 取餐屏 Windows
+
+`TOA-QUEUE-SCREEN-WINDOWS` 使用 `jenkins/queue-screen-windows.Jenkinsfile`。仓库固定为 `https://git.can-dao.com/other-project/toa-meal-pick-up-screen-flutter.git`，分支实时从 GitLab 获取，默认 `qc/v1.0.1_win`。环境开放 `test-prod`（QC）、`pre-prod`（预生产）、`release`（生产），与分支独立；Pipeline 分别映射到应用原生脚本的 `qc`、`preprod`、`release`。
+
+每次构建调用源码中的 `scripts/core/build-package.ps1`，同时产出 Caller 与 Other 两个 EXE，归档文件名包含项目、环境、Git SHA 和 Jenkins 构建号。DUFS 目录固定为 `Queue-Screen-Windows-Native`，上传和钉钉通知默认关闭。打包平台会在提交前检查所选分支是否包含原生 C# 流水线；选择预生产时还会检查脚本和应用配置都已支持 `preprod`，避免用旧分支排队后才发现失败。
+
+仅同步此任务：`./jenkins/sync-jobs.ps1 -JobName TOA-QUEUE-SCREEN-WINDOWS`。首次同步后需在 Jenkins In-process Script Approval 审核批准分支查询脚本。构建节点需要 Visual Studio 2022 MSBuild、Inno Setup 6；NuGet、WebView2 和 .NET 4.8 安装器由原脚本按需下载。
 
 ## Tappo / Tappo Phone Android
 

@@ -32,7 +32,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\core\build-pac
 | 值 | 含义 | 安装包文件名 |
 | --- | --- | --- |
 | `qc` | 测试环境 | `queue_screen_caller_qc.exe`、`queue_screen_other_qc.exe` |
+| `preprod` | 预生产环境 | `queue_screen_caller_preprod.exe`、`queue_screen_other_preprod.exe` |
 | `release` | 正式环境 | `queue_screen_caller.exe`、`queue_screen_other.exe` |
+
+预生产应用入口为 `https://toa-queue-screen-pre.can-dao.com.hk`。打包平台展示为 `test-prod`（QC）、`pre-prod`（预生产）、`release`（生产），Jenkins 再映射为上述原生脚本参数。
 
 `build.ps1` 还提供分发模式：
 
